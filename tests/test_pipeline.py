@@ -234,3 +234,43 @@ def test_pdf_turkish_characters_are_embedded_in_font(tmp_path):
     )
     out = pdf_generator.generate_pdf(dna, str(tmp_path / "tr.pdf"))
     assert Path(out).stat().st_size > 5000
+
+
+def test_dna_toplanan_ve_suzulen_gorsel_sayilari_ayri_tutulur(tmp_path, monkeypatch):
+    """İndirilen görsel sayısı, süzgeçten geçenden farklıysa rapor ikisini de doğru göstermeli."""
+    import asyncio
+
+    from agent import orchestrator
+    from agent.config import BrandConfig
+    from agent.models import BrandTextCorpus, ImageRecord
+
+    def kayit(i):
+        return ImageRecord(url=f"https://x/{i}.jpg", local_path=str(tmp_path / f"{i}.jpg"), width=800, height=800, source_page_url="https://x/")
+
+    class SahteIndirici:
+        def __init__(self, *a, **k):
+            pass
+
+        async def download_batch(self, metas):
+            return [kayit(i) for i in range(10)]
+
+    class SahteSiniflandirici:
+        def classify_batch(self, records):
+            return records[:6]
+
+    monkeypatch.setattr(orchestrator, "ImageDownloader", SahteIndirici)
+    monkeypatch.setattr(orchestrator, "deduplicate", lambda r: r[:8])
+    monkeypatch.setattr(orchestrator, "FashionClassifier", SahteSiniflandirici)
+    monkeypatch.setattr(orchestrator, "extract_palette", lambda paths: [])
+    monkeypatch.setattr(orchestrator, "analyze_brand_voice", lambda corpus, name: {})
+    monkeypatch.setattr(orchestrator, "synthesize_visual_identity", lambda *a, **k: {})
+    monkeypatch.setattr(orchestrator, "describe_visual_clusters", lambda *a, **k: [])
+
+    config = BrandConfig(brand_name="Test", website_url="https://example.com", output_dir=str(tmp_path))
+    agent = orchestrator.BrandIntelligenceAgent(config)
+    records = asyncio.run(agent._download_and_filter([{"url": "u"}]))
+    dna = agent._build_dna(records, BrandTextCorpus(), [])
+
+    assert len(records) == 6
+    assert dna.total_images_collected == 10
+    assert dna.total_images_after_filter == 6
