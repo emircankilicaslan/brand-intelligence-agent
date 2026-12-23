@@ -35,6 +35,8 @@ class BrandIntelligenceAgent:
         self.output_dir = Path(config.output_dir)
         self.images_dir = self.output_dir / "images"
         self.images_dir.mkdir(parents=True, exist_ok=True)
+        # Süzgeçten önce indirilen görsel sayısı (rapordaki "toplanan" ile "süzgeçten geçen" farklı sayılardır).
+        self.images_downloaded = 0
 
         structlog.contextvars.bind_contextvars(run_id=self.run_id, brand=config.brand_name)
 
@@ -83,6 +85,7 @@ class BrandIntelligenceAgent:
     async def _download_and_filter(self, image_metas: list[dict]) -> list[ImageRecord]:
         downloader = ImageDownloader(self.config, self.images_dir)
         records = await downloader.download_batch(image_metas)
+        self.images_downloaded = len(records)
         logger.info("downloaded", count=len(records))
 
         records = deduplicate(records)
@@ -106,7 +109,7 @@ class BrandIntelligenceAgent:
             brand_name=self.config.brand_name,
             website_url=self.config.website_url,
             run_id=self.run_id,
-            total_images_collected=len(records),
+            total_images_collected=max(self.images_downloaded, len(records)),
             total_images_after_filter=len(records),
             pages_crawled=len(corpus.pages),
             instagram_posts_scraped=len(corpus.instagram_captions),
