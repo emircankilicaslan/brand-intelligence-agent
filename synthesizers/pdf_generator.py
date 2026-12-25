@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import os
 from pathlib import Path
+from xml.sax.saxutils import escape
 
 from PIL import Image as PILImage
 from reportlab.lib import colors
@@ -163,6 +164,11 @@ def _build_styles() -> dict:
     return styles
 
 
+def _text(value) -> str:
+    """Paragraph metni işaretleme olarak yorumlar; siteden veya LLM'den gelen metin kaçışlanır."""
+    return escape(str(value))
+
+
 def _rule(width=BODY_W, color=PALETTE_RULE, thickness=0.5):
     return HRFlowable(width=width, thickness=thickness, color=color, spaceAfter=8, spaceBefore=4)
 
@@ -289,10 +295,10 @@ def generate_pdf(dna: BrandDNA, output_path: str) -> str:
     story.append(Spacer(1, 3 * cm))
     story.append(Paragraph("BRAND DNA DOSSIER", styles["cover_subtitle"]))
     story.append(Spacer(1, 0.4 * cm))
-    story.append(Paragraph(dna.brand_name, styles["cover_brand"]))
+    story.append(Paragraph(_text(dna.brand_name), styles["cover_brand"]))
     story.append(_rule(color=PALETTE_ACCENT, thickness=1.5))
     story.append(Spacer(1, 0.4 * cm))
-    story.append(Paragraph(dna.website_url, styles["meta"]))
+    story.append(Paragraph(_text(dna.website_url), styles["meta"]))
     story.append(Paragraph(f"Generated {dna.generated_at[:10]}", styles["meta"]))
     story.append(Spacer(1, 1.5 * cm))
 
@@ -348,48 +354,48 @@ def generate_pdf(dna: BrandDNA, output_path: str) -> str:
     if dna.silhouette_notes:
         story.append(Paragraph("Silhouettes & Proportions", styles["heading2"]))
         story.append(_rule())
-        story.append(Paragraph(dna.silhouette_notes, styles["body"]))
+        story.append(Paragraph(_text(dna.silhouette_notes), styles["body"]))
 
     if dna.styling_cues:
         story.append(Paragraph("Styling Cues", styles["heading2"]))
         story.append(_rule())
-        story.append(Paragraph(dna.styling_cues, styles["body"]))
+        story.append(Paragraph(_text(dna.styling_cues), styles["body"]))
 
     story.append(PageBreak())
     story.append(Paragraph("02 — TEXTUAL IDENTITY", styles["section_header"]))
     story.append(Paragraph("Brand Voice", styles["heading2"]))
     story.append(_rule())
-    story.append(Paragraph(dna.brand_voice or "Not determined.", styles["body"]))
+    story.append(Paragraph(_text(dna.brand_voice or "Not determined."), styles["body"]))
     story.append(Spacer(1, 0.3 * cm))
 
     if dna.recurring_vocabulary:
         story.append(Paragraph("Recurring Vocabulary", styles["heading2"]))
         story.append(_rule())
-        vocab_str = "  ·  ".join(dna.recurring_vocabulary)
-        story.append(Paragraph(vocab_str, styles["body"]))
+        vocab_str = "  ·  ".join(str(w) for w in dna.recurring_vocabulary)
+        story.append(Paragraph(_text(vocab_str), styles["body"]))
         story.append(Spacer(1, 0.3 * cm))
 
     if dna.stated_values:
         story.append(Paragraph("Stated Values", styles["heading2"]))
         story.append(_rule())
         for val in dna.stated_values:
-            story.append(Paragraph(f"· {val}", styles["tag"]))
+            story.append(Paragraph(f"· {_text(val)}", styles["tag"]))
         story.append(Spacer(1, 0.3 * cm))
 
     if dna.positioning_statement:
         story.append(Paragraph("Positioning", styles["heading2"]))
         story.append(_rule())
-        story.append(Paragraph(dna.positioning_statement, styles["body"]))
+        story.append(Paragraph(_text(dna.positioning_statement), styles["body"]))
 
     story.append(PageBreak())
     story.append(Paragraph("03 — AUDIENCE SIGNALS", styles["section_header"]))
     story.append(Paragraph("Demographics", styles["heading2"]))
     story.append(_rule())
-    story.append(Paragraph(dna.audience_demographics or "Not determined.", styles["body"]))
+    story.append(Paragraph(_text(dna.audience_demographics or "Not determined."), styles["body"]))
     story.append(Spacer(1, 0.3 * cm))
     story.append(Paragraph("Psychographics", styles["heading2"]))
     story.append(_rule())
-    story.append(Paragraph(dna.audience_psychographics or "Not determined.", styles["body"]))
+    story.append(Paragraph(_text(dna.audience_psychographics or "Not determined."), styles["body"]))
 
     story.append(PageBreak())
     story.append(Paragraph("04 — AESTHETIC CLUSTERS", styles["section_header"]))
@@ -397,9 +403,9 @@ def generate_pdf(dna: BrandDNA, output_path: str) -> str:
 
     if dna.visual_clusters:
         for cluster in dna.visual_clusters:
-            story.append(Paragraph(cluster.label, styles["heading2"]))
+            story.append(Paragraph(_text(cluster.label), styles["heading2"]))
             story.append(_rule())
-            story.append(Paragraph(cluster.description, styles["body"]))
+            story.append(Paragraph(_text(cluster.description), styles["body"]))
             story.append(Paragraph(f"{cluster.size} images in this group.", styles["caption"]))
 
             grid = _image_grid(cluster.representative_images, cols=min(4, len(cluster.representative_images)))

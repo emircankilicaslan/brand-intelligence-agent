@@ -274,3 +274,21 @@ def test_dna_toplanan_ve_suzulen_gorsel_sayilari_ayri_tutulur(tmp_path, monkeypa
     assert len(records) == 6
     assert dna.total_images_collected == 10
     assert dna.total_images_after_filter == 6
+
+
+def test_pdf_markup_like_text_does_not_crash(tmp_path):
+    """Siteden veya LLM'den gelen '<' ve '&' içeren metin PDF üretimini düşürmemeli."""
+    from agent.models import BrandDNA
+    from synthesizers.pdf_generator import generate_pdf
+
+    dna = BrandDNA(
+        brand_name="A<B & Co",
+        website_url="https://example.com/?a=1&b=<2>",
+        run_id="markup-001",
+        generated_at="2024-01-01T00:00:00",
+        brand_voice="Sizes <XL, <b>bold and <br> ease",
+        recurring_vocabulary=["<XL", "H&M"],
+        stated_values=["<care>"],
+        positioning_statement="Fit <S",
+    )
+    assert Path(generate_pdf(dna, str(tmp_path / "x.pdf"))).stat().st_size > 0
